@@ -19,3 +19,7 @@ Schedule::command('borrows:daily-closing')
 Schedule::command('copies:sync-availability')
     ->everyMinute()
     ->withoutOverlapping(30);
+
+Schedule::command('reserves:notify-expired')
+    ->everyMinute()
+    ->withoutOverlapping(30);

@@ -30,11 +30,11 @@ it('marks overdue loans and invokes the overdue notification command', function 
         'deduplication_key' => 'overdue-borrow-'.$borrow->id,
         'user_id' => $borrow->user_id,
         'borrow_id' => $borrow->id,
-        'status' => PendingNotification::STATUS_PENDING,
+        'status' => PendingNotification::STATUS_SENT,
     ]);
 
     Log::shouldHaveReceived('info')->once()->with(
-        'Future overdue loan email notification prepared.',
+        'Overdue loan email notification queued.',
         ['borrow_id' => $borrow->id, 'user_id' => $borrow->user_id],
     );
 });
@@ -82,11 +82,11 @@ it('marks a loan as returned and invokes the reservation-holder notification com
         'deduplication_key' => 'available-reservation-'.$reserve->id,
         'user_id' => $reserve->user_id,
         'reserve_id' => $reserve->id,
-        'status' => PendingNotification::STATUS_PENDING,
+        'status' => PendingNotification::STATUS_SENT,
     ]);
 
     Log::shouldHaveReceived('info')->once()->with(
-        'Future reservation-holder email notification prepared.',
+        'Reservation-holder email notification queued.',
         [
             'copy_id' => $copy->id,
             'reservation_id' => $reserve->id,
@@ -132,7 +132,7 @@ it('records return notifications only for active reservations on the returned co
         ->and($otherReserve->fresh()->id)->toBe($otherReserve->id);
 
     Log::shouldHaveReceived('info')->once()->with(
-        'Future reservation-holder email notification prepared.',
+        'Reservation-holder email notification queued.',
         [
             'copy_id' => $ownCopy->id,
             'reservation_id' => $ownReserve->id,

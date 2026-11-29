@@ -10,7 +10,13 @@ class PendingNotification extends Model
 
     public const string TYPE_AVAILABLE_RESERVATION = 'available_reservation';
 
+    public const string TYPE_EXPIRED_RESERVATION = 'expired_reservation';
+
     public const string STATUS_PENDING = 'pending';
+
+    public const string STATUS_QUEUED = 'queued';
+
+    public const string STATUS_SENT = 'sent';
 
     protected $fillable = [
         'notification_type',

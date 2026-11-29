@@ -19,7 +19,7 @@ beforeEach(function (): void {
 });
 
 it('allows a librarian to register a return for a loan in their library', function (): void {
-    $this->travelTo(new \DateTimeImmutable('2026-11-02 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-11-02 12:00:00'));
 
     $librarian = User::factory()->create();
     $librarian->assignRole('Bibliotecario');
@@ -40,7 +40,7 @@ it('allows a librarian to register a return for a loan in their library', functi
 });
 
 it('logs a reservation-holder notification when a reserved loan is returned', function (): void {
-    $this->travelTo(new \DateTimeImmutable('2026-11-02 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-11-02 12:00:00'));
 
     $librarian = User::factory()->create();
     $librarian->assignRole('Bibliotecario');
@@ -68,7 +68,7 @@ it('logs a reservation-holder notification when a reserved loan is returned', fu
         ->and($copy->fresh()->copyStatus->name)->toBe('Reserved');
 
     Log::shouldHaveReceived('info')->once()->with(
-        'Future reservation-holder email notification prepared.',
+        'Reservation-holder email notification queued.',
         [
             'copy_id' => $copy->id,
             'reservation_id' => $reserve->id,
@@ -108,7 +108,7 @@ it('does not show another library loans in the librarian dashboard', function ()
 });
 
 it('shows only overdue loans when the librarian selects the overdue filter', function (): void {
-    $this->travelTo(new \DateTimeImmutable('2026-11-10 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-11-10 12:00:00'));
 
     $librarian = User::factory()->create();
     $librarian->assignRole('Bibliotecario');
@@ -183,10 +183,10 @@ it('forbids clients from registering loan returns', function (): void {
 });
 
 it('marks active loans overdue after their deadline', function (): void {
-    $this->travelTo(new \DateTimeImmutable('2026-11-01 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-11-01 12:00:00'));
     $borrow = Borrow::factory()->create(['deadline' => '2026-11-02']);
 
-    $this->travelTo(new \DateTimeImmutable('2026-11-03 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-11-03 12:00:00'));
     Log::spy();
 
     $this->artisan('borrows:mark-overdue')
@@ -201,7 +201,7 @@ it('marks active loans overdue after their deadline', function (): void {
         ->expectsOutput('Updated 0 overdue loan(s).');
 
     Log::shouldHaveReceived('info')->once()->with(
-        'Future overdue loan email notification prepared.',
+        'Overdue loan email notification queued.',
         ['borrow_id' => $borrow->id, 'user_id' => $borrow->user_id],
     );
 });

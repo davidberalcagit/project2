@@ -32,7 +32,7 @@ class Reserve extends Model
         static::saving(function (Reserve $reserve): void {
             if (! $reserve->exists) {
                 $reserve->start_date ??= now();
-                $reserve->expiration_date ??= $reserve->start_date->copy()->addHours(24);
+                $reserve->expiration_date ??= $reserve->start_date->copy()->addHours(48);
             }
 
             Validator::make([

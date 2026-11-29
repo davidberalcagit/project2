@@ -2,16 +2,19 @@
 
 namespace App\Console\Commands;
 
+use App\Events\BorrowOverdue;
 use App\Models\Borrow;
+use App\Models\PendingNotification;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 #[Signature('borrows:notify-overdue {borrow?}')]
-#[Description('Log future email notifications for overdue loans')]
+#[Description('Queue emails for overdue loans')]
 class NotifyOverdueBorrows extends Command
 {
     public function handle(): int
@@ -35,22 +38,46 @@ class NotifyOverdueBorrows extends Command
             return self::FAILURE;
         }
 
-        $loggedNotificationCount = 0;
+        $queuedNotificationCount = 0;
 
         $overdueBorrows
             ->orderBy('id')
-            ->chunkById(100, function (Collection $borrows) use (&$loggedNotificationCount): void {
+            ->chunkById(100, function (Collection $borrows) use (&$queuedNotificationCount): void {
                 foreach ($borrows as $borrow) {
-                    Log::info('Future overdue loan email notification prepared.', [
+                    $notification = PendingNotification::query()->firstOrCreate(
+                        ['deduplication_key' => 'overdue-borrow-'.$borrow->getKey()],
+                        [
+                            'notification_type' => PendingNotification::TYPE_OVERDUE_BORROW,
+                            'user_id' => $borrow->user_id,
+                            'borrow_id' => $borrow->getKey(),
+                            'status' => PendingNotification::STATUS_PENDING,
+                        ],
+                    );
+
+                    if ($notification->status !== PendingNotification::STATUS_PENDING) {
+                        continue;
+                    }
+
+                    $notification->update(['status' => PendingNotification::STATUS_QUEUED]);
+
+                    try {
+                        BorrowOverdue::dispatch($borrow);
+                    } catch (Throwable $exception) {
+                        $notification->update(['status' => PendingNotification::STATUS_PENDING]);
+
+                        throw $exception;
+                    }
+
+                    Log::info('Overdue loan email notification queued.', [
                         'borrow_id' => $borrow->getKey(),
                         'user_id' => $borrow->user_id,
                     ]);
 
-                    $loggedNotificationCount++;
+                    $queuedNotificationCount++;
                 }
             });
 
-        $this->info("Logged {$loggedNotificationCount} overdue loan notification(s).");
+        $this->info("Queued {$queuedNotificationCount} overdue loan notification(s).");
 
         return self::SUCCESS;
     }

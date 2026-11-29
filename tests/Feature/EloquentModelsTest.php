@@ -52,7 +52,7 @@ it('connects books, copies, libraries, borrows, reserves, and users through thei
     $borrow = Borrow::create([
         'copy_id' => $copy->id,
         'user_id' => $user->id,
-        'deadline' => '2026-11-28',
+        'deadline' => now()->addDay()->toDateString(),
     ]);
     $reserve = Reserve::create([
         'copy_id' => $reserveCopy->id,
