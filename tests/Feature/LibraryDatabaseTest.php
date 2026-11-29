@@ -48,18 +48,18 @@ it('creates every library model with its factory and persists its required relat
         ->and($favorite->book->is($book))->toBeTrue();
 });
 
-it('sets a reservation start date and expiration date 24 hours apart', function () {
+it('sets a reservation start date and expiration date 48 hours apart', function () {
     $this->freezeTime();
 
     $reserve = Reserve::factory()->create();
     $reserve->refresh();
 
     expect($reserve->start_date->toDateTimeString())->toBe(now()->toDateTimeString())
-        ->and($reserve->expiration_date->toDateTimeString())->toBe(now()->addHours(24)->toDateTimeString());
+        ->and($reserve->expiration_date->toDateTimeString())->toBe(now()->addHours(48)->toDateTimeString());
 });
 
 it('marks a copy reserved when a reservation starts and available when it expires', function () {
-    $this->travelTo(new \DateTimeImmutable('2026-11-06 11:59:00'));
+    $this->travelTo(new DateTimeImmutable('2026-11-06 11:59:00'));
 
     $copy = Copie::factory()->available()->create();
     Reserve::factory()
@@ -71,12 +71,12 @@ it('marks a copy reserved when a reservation starts and available when it expire
 
     expect($copy->fresh()->copyStatus->name)->toBe('Available');
 
-    $this->travelTo(new \DateTimeImmutable('2026-11-06 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-11-06 12:00:00'));
     $this->artisan('copies:sync-availability')->assertSuccessful();
 
     expect($copy->fresh()->copyStatus->name)->toBe('Reserved');
 
-    $this->travelTo(new \DateTimeImmutable('2026-11-07 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-11-07 12:00:00'));
     $this->artisan('copies:sync-availability')->assertSuccessful();
 
     expect($copy->fresh()->copyStatus->name)->toBe('Available');
@@ -107,7 +107,7 @@ it('manages the many-to-many favorites relationship from either model', function
 });
 
 it('keeps multiple loans in the borrow history and renews the selected loan', function () {
-    $this->travelTo(new \DateTimeImmutable('2026-10-28 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-10-28 12:00:00'));
 
     $user = User::factory()->create();
     $copy = Copie::factory()->available()->create();
@@ -133,7 +133,7 @@ it('keeps multiple loans in the borrow history and renews the selected loan', fu
 });
 
 it('rejects a loan deadline that is today or in the past', function (string $deadline) {
-    $this->travelTo(new \DateTimeImmutable('2026-11-01 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-11-01 12:00:00'));
 
     expect(fn () => Borrow::factory()->create(['deadline' => $deadline]))
         ->toThrow(ValidationException::class);
@@ -142,10 +142,10 @@ it('rejects a loan deadline that is today or in the past', function (string $dea
 })->with(['2026-11-01', '2026-10-31']);
 
 it('allows an overdue loan to be returned', function () {
-    $this->travelTo(new \DateTimeImmutable('2026-10-01 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-10-01 12:00:00'));
     $borrow = Borrow::factory()->create(['deadline' => '2026-10-02']);
 
-    $this->travelTo(new \DateTimeImmutable('2026-10-03 12:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-10-03 12:00:00'));
     $borrow->markAsReturned();
 
     expect($borrow->fresh()->returned_at->toDateTimeString())->toBe('2026-10-03 12:00:00');

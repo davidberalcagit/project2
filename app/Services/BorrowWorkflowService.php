@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\BorrowReturned;
 use App\Models\Borrow;
 use App\Models\PendingNotification;
 use App\Models\Reserve;
@@ -78,6 +79,8 @@ class BorrowWorkflowService
                     ]);
                 });
         });
+
+        BorrowReturned::dispatch($borrow);
 
         $this->callCommand('reserves:notify-holders', [
             'copy' => $borrow->copy_id,

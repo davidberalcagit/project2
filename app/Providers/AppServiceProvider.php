@@ -7,6 +7,9 @@ use App\Models\Borrow;
 use App\Models\Copie;
 use App\Models\LibrarianAccessRequest;
 use App\Models\Library;
+use App\Models\Reserve;
+use App\Observers\BorrowObserver;
+use App\Observers\ReserveObserver;
 use App\Policies\BookPolicy;
 use App\Policies\BorrowPolicy;
 use App\Policies\CopiePolicy;
@@ -34,6 +37,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Borrow::observe(BorrowObserver::class);
+        Reserve::observe(ReserveObserver::class);
+
         Gate::policy(Book::class, BookPolicy::class);
         Gate::policy(Borrow::class, BorrowPolicy::class);
         Gate::policy(Copie::class, CopiePolicy::class);
