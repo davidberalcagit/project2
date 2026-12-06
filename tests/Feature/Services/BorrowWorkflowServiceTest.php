@@ -118,15 +118,18 @@ it('records return notifications only for active reservations on the returned co
 
     app(BorrowWorkflowService::class)->markAsReturned($ownBorrow);
 
-    expect(PendingNotification::query()->get()->map(fn (PendingNotification $notification): array => [
-        $notification->notification_type,
-        $notification->user_id,
-        $notification->reserve_id,
-    ])->all())->toBe([[
-        PendingNotification::TYPE_AVAILABLE_RESERVATION,
-        $ownReserve->user_id,
-        $ownReserve->id,
-    ]]);
+    expect(PendingNotification::query()
+        ->where('notification_type', PendingNotification::TYPE_AVAILABLE_RESERVATION)
+        ->get()
+        ->map(fn (PendingNotification $notification): array => [
+            $notification->notification_type,
+            $notification->user_id,
+            $notification->reserve_id,
+        ])->all())->toBe([[
+            PendingNotification::TYPE_AVAILABLE_RESERVATION,
+            $ownReserve->user_id,
+            $ownReserve->id,
+        ]]);
     expect($otherBorrow->fresh()->returned_at)->toBeNull()
         ->and($otherCopy->fresh()->copyStatus->name)->toBe('Borrowed')
         ->and($otherReserve->fresh()->id)->toBe($otherReserve->id);
@@ -152,6 +155,12 @@ it('keeps a return notification pending when its follow-up command fails', funct
     $borrow = Borrow::factory()->for($copy, 'copy')->create();
     Artisan::shouldReceive('call')
         ->once()
+        ->ordered()
+        ->with('borrows:notify-returned', ['borrow' => $borrow->id])
+        ->andReturn(0);
+    Artisan::shouldReceive('call')
+        ->once()
+        ->ordered()
         ->with('reserves:notify-holders', ['copy' => $copy->id])
         ->andReturn(1);
 
@@ -164,6 +173,11 @@ it('keeps a return notification pending when its follow-up command fails', funct
         'deduplication_key' => 'available-reservation-'.$reserve->id,
         'user_id' => $reserve->user_id,
         'reserve_id' => $reserve->id,
+        'status' => PendingNotification::STATUS_PENDING,
+    ]);
+    $this->assertDatabaseHas('pending_notifications', [
+        'notification_type' => PendingNotification::TYPE_RETURNED_BORROW,
+        'deduplication_key' => 'returned-borrow-'.$borrow->id,
         'status' => PendingNotification::STATUS_PENDING,
     ]);
 });
