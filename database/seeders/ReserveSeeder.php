@@ -30,13 +30,15 @@ class ReserveSeeder extends Seeder
 
         $user = User::query()->orderBy('id')->firstOrFail();
         $reserveCount = (int) ceil($availableCopies->count() / 3);
+        $reservationStartsAt = now();
+        $reservationExpiresAt = $reservationStartsAt->copy()->addHours(48);
 
         foreach ($availableCopies->take($reserveCount) as $copy) {
             Reserve::query()->create([
                 'copy_id' => $copy->id,
                 'user_id' => $user->id,
-                'start_date' => '2026-11-06 12:00:00',
-                'expiration_date' => '2026-11-07 12:00:00',
+                'start_date' => $reservationStartsAt,
+                'expiration_date' => $reservationExpiresAt,
             ]);
         }
     }

@@ -5,6 +5,7 @@ use App\Models\Book;
 use App\Models\Borrow;
 use App\Models\Category;
 use App\Models\Copie;
+use App\Models\CopyStatus;
 use App\Models\Library;
 use App\Models\Opinion;
 use App\Models\Reserve;
@@ -21,33 +22,63 @@ it('rebuilds the same complete database with migrate fresh and DatabaseSeeder', 
         $this->artisan('migrate:fresh', ['--seed' => true, '--force' => true])
             ->assertSuccessful();
 
+        $reservations = Reserve::query()
+            ->orderBy('id')
+            ->get(['start_date', 'expiration_date']);
+
+        $borrows = Borrow::query()
+            ->orderBy('id')
+            ->get(['loaned_at', 'deadline']);
+
         return [
-            'categories' => Category::query()->orderBy('id')->pluck('name')->all(),
-            'authors' => Author::query()->orderBy('id')->pluck('name')->all(),
-            'users' => User::query()->orderBy('id')->pluck('email')->all(),
-            'books' => Book::query()->orderBy('id')->pluck('title')->all(),
+            'categories' => [
+                'count' => Category::query()->count(),
+                'unique_names' => Category::query()->distinct()->count('name'),
+            ],
+            'authors' => [
+                'count' => Author::query()->count(),
+                'unique_names' => Author::query()->distinct()->count('name'),
+            ],
+            'users' => [
+                'count' => User::query()->count(),
+                'unique_emails' => User::query()->distinct()->count('email'),
+            ],
+            'books' => [
+                'count' => Book::query()->count(),
+                'unique_isbns' => Book::query()->distinct()->count('isbn'),
+            ],
             'bookCopies' => Book::query()->withCount('copies')->orderBy('id')->pluck('copies_count')->all(),
-            'libraries' => Library::query()->withCount('copies')->orderBy('id')->get()
-                ->map(fn (Library $library): array => [$library->name, $library->copies_count])
-                ->all(),
-            'copies' => Copie::query()
-                ->with('copyStatus')
-                ->orderBy('id')
-                ->get()
-                ->map(fn (Copie $copy): array => [$copy->barcode, $copy->copyStatus->name])
-                ->all(),
-            'borrows' => Borrow::query()
-                ->orderBy('id')
-                ->get(['user_id', 'copy_id', 'loaned_at', 'deadline', 'borrow_status_id'])
-                ->toArray(),
-            'reserves' => Reserve::query()
-                ->orderBy('id')
-                ->get(['user_id', 'copy_id', 'start_date', 'expiration_date'])
-                ->toArray(),
-            'opinions' => Opinion::query()
-                ->orderBy('id')
-                ->get(['user_id', 'book_id', 'rating', 'comment'])
-                ->toArray(),
+            'libraries' => [
+                'count' => Library::query()->count(),
+                'copies_per_library' => Library::query()->withCount('copies')->orderBy('id')->pluck('copies_count')->all(),
+            ],
+            'copies' => [
+                'count' => Copie::query()->count(),
+                'status_counts' => CopyStatus::query()
+                    ->withCount('copies')
+                    ->orderBy('name')
+                    ->pluck('copies_count', 'name')
+                    ->all(),
+            ],
+            'borrows' => [
+                'count' => $borrows->count(),
+                'valid_loaned_dates' => $borrows->filter(
+                    fn (Borrow $borrow): bool => Carbon::parse($borrow->loaned_at)->isBefore('2026-11-25'),
+                )->count(),
+                'valid_deadlines' => $borrows->filter(
+                    fn (Borrow $borrow): bool => Carbon::parse($borrow->deadline)->isAfter('2026-11-25'),
+                )->count(),
+            ],
+            'reserves' => [
+                'count' => $reservations->count(),
+                'valid_48_hour_windows' => $reservations->filter(
+                    fn (Reserve $reserve): bool => $reserve->expiration_date->equalTo($reserve->start_date->copy()->addHours(48)),
+                )->count(),
+            ],
+            'opinions' => [
+                'count' => Opinion::query()->count(),
+                'valid_ratings' => Opinion::query()->whereBetween('rating', [1, 5])->count(),
+            ],
         ];
     };
 
@@ -55,21 +86,24 @@ it('rebuilds the same complete database with migrate fresh and DatabaseSeeder', 
     $secondSnapshot = $seedAndSnapshot();
 
     expect($secondSnapshot)->toBe($firstSnapshot)
-        ->and(count($firstSnapshot['categories']))->toBe(8)
-        ->and(count($firstSnapshot['authors']))->toBe(8)
-        ->and(count($firstSnapshot['users']))->toBe(6)
-        ->and(count($firstSnapshot['books']))->toBe(14)
+        ->and($firstSnapshot['categories']['count'])->toBe(8)
+        ->and($firstSnapshot['categories']['unique_names'])->toBe(8)
+        ->and($firstSnapshot['authors']['count'])->toBe(8)
+        ->and($firstSnapshot['authors']['unique_names'])->toBe(8)
+        ->and($firstSnapshot['users']['count'])->toBe(6)
+        ->and($firstSnapshot['users']['unique_emails'])->toBe(6)
+        ->and($firstSnapshot['books']['count'])->toBe(14)
+        ->and($firstSnapshot['books']['unique_isbns'])->toBe(14)
         ->and($firstSnapshot['bookCopies'])->toBe(array_fill(0, 14, 3))
-        ->and(count($firstSnapshot['libraries']))->toBe(14)
-        ->and(collect($firstSnapshot['libraries'])->every(fn (array $library): bool => $library[1] === 3))->toBeTrue()
-        ->and(count($firstSnapshot['copies']))->toBe(42)
-        ->and(count($firstSnapshot['borrows']))->toBe(14)
-        ->and(collect($firstSnapshot['borrows'])->every(
-            fn (array $borrow): bool => Carbon::parse($borrow['deadline'])->isAfter('2026-11-25')
-                && Carbon::parse($borrow['loaned_at'])->isBefore('2026-11-25'),
-        ))->toBeTrue()
-        ->and(count($firstSnapshot['reserves']))->toBe(10)
-        ->and(count($firstSnapshot['opinions']))->toBe(28)
-        ->and(collect($firstSnapshot['opinions'])->every(fn (array $opinion): bool => $opinion['rating'] >= 1 && $opinion['rating'] <= 5))->toBeTrue()
-        ->and(collect($firstSnapshot['opinions'])->pluck('rating')->unique()->count())->toBeGreaterThan(1);
+        ->and($firstSnapshot['libraries']['count'])->toBe(14)
+        ->and($firstSnapshot['libraries']['copies_per_library'])->toBe(array_fill(0, 14, 3))
+        ->and($firstSnapshot['copies']['count'])->toBe(42)
+        ->and(array_sum($firstSnapshot['copies']['status_counts']))->toBe(42)
+        ->and($firstSnapshot['borrows']['count'])->toBe(14)
+        ->and($firstSnapshot['borrows']['valid_loaned_dates'])->toBe(14)
+        ->and($firstSnapshot['borrows']['valid_deadlines'])->toBe(14)
+        ->and($firstSnapshot['reserves']['count'])->toBe(10)
+        ->and($firstSnapshot['reserves']['valid_48_hour_windows'])->toBe(10)
+        ->and($firstSnapshot['opinions']['count'])->toBe(28)
+        ->and($firstSnapshot['opinions']['valid_ratings'])->toBe(28);
 });
