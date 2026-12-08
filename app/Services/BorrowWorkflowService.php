@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Events\BorrowReturned;
 use App\Models\Borrow;
 use App\Models\PendingNotification;
 use App\Models\Reserve;
@@ -64,6 +63,14 @@ class BorrowWorkflowService
         DB::transaction(function () use ($borrow): void {
             $borrow->markAsReturned();
 
+            PendingNotification::query()->create([
+                'notification_type' => PendingNotification::TYPE_RETURNED_BORROW,
+                'deduplication_key' => 'returned-borrow-'.$borrow->getKey(),
+                'user_id' => $borrow->user_id,
+                'borrow_id' => $borrow->getKey(),
+                'status' => PendingNotification::STATUS_PENDING,
+            ]);
+
             Reserve::query()
                 ->where('copy_id', $borrow->copy_id)
                 ->where('start_date', '<=', now())
@@ -80,7 +87,9 @@ class BorrowWorkflowService
                 });
         });
 
-        BorrowReturned::dispatch($borrow);
+        $this->callCommand('borrows:notify-returned', [
+            'borrow' => $borrow->getKey(),
+        ]);
 
         $this->callCommand('reserves:notify-holders', [
             'copy' => $borrow->copy_id,

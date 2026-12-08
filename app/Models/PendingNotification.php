@@ -8,6 +8,8 @@ class PendingNotification extends Model
 {
     public const string TYPE_OVERDUE_BORROW = 'overdue_borrow';
 
+    public const string TYPE_RETURNED_BORROW = 'returned_borrow';
+
     public const string TYPE_AVAILABLE_RESERVATION = 'available_reservation';
 
     public const string TYPE_EXPIRED_RESERVATION = 'expired_reservation';
